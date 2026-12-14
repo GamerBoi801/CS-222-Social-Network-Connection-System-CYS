@@ -1,0 +1,21 @@
+username,displayName,password,city,isAdmin
+admin,System Admin,admin123,Topi,1
+ali,Ali Khan,ali12345,Lahore,0
+sara,Sara Ahmed,sara12345,Karachi,0
+ahmed,Ahmed Raza,ahmed12345,Islamabad,0
+zain,Zain Malik,zain12345,Peshawar,0
+hina,Hina Shah,hina12345,Lahore,0
+usman,Usman Tariq,usman12345,Topi,0
+ayesha,Ayesha Noor,ayesha12345,Islamabad,0
+bilal,Bilal Hussain,bilal12345,Rawalpindi,0
+fatima,Fatima Iqbal,fatima12345,Karachi,0
+hamza,Hamza Ali,hamza12345,Multan,0
+maryam,Maryam Javed,maryam12345,Lahore,0
+omar,Omar Farooq,omar12345,Quetta,0
+zara,Zara Sheikh,zara12345,Islamabad,0
+danish,Danish Akhtar,danish12345,Topi,0
+iqra,Iqra Saleem,iqra12345,Faisalabad,0
+saad,Saad Qureshi,saad12345,Karachi,0
+nimra,Nimra Asif,nimra12345,Abbottabad,0
+taha,Taha Mirza,taha12345,Topi,0
+lonely,Lone Wolf,lonely12345,Gilgit,0
