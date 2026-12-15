@@ -14,9 +14,15 @@ private:
     int topIndex;   // index of top element, -1 when empty
     int cap;
 
-    // TODO(P2): Double the capacity (start at 4) and copy elements over.
+    // Double the capacity (start at 4) and copy the elements over.
     // Complexity: O(n)
     void grow() {
+        int newCap = (cap == 0) ? 4 : cap * 2;
+        T* bigger = new T[newCap];
+        for (int i = 0; i <= topIndex; i++) bigger[i] = arr[i];
+        delete[] arr;
+        arr = bigger;
+        cap = newCap;
     }
 
 public:
@@ -25,21 +31,25 @@ public:
     ArrayStack(const ArrayStack&) = delete;
     ArrayStack& operator=(const ArrayStack&) = delete;
 
-    // TODO(P2): Grow if full, then arr[++topIndex] = value.
+    // Grow if full, then arr[++topIndex] = value.
     // Complexity: O(1) amortised
     void push(const T& value) {
+        if (topIndex + 1 == cap) grow();
+        arr[++topIndex] = value;
     }
 
-    // TODO(P2): Return arr[topIndex--]. Throw std::underflow_error if empty.
+    // Return arr[topIndex--]. Throws std::underflow_error if empty.
     // Complexity: O(1)
     T pop() {
-        return T{};
+        if (empty()) throw std::underflow_error("pop on empty ArrayStack");
+        return arr[topIndex--];
     }
 
-    // TODO(P2): Return the top without removing it. Throw if empty.
+    // Return the top without removing it. Throws if empty.
     // Complexity: O(1)
     T peek() const {
-        return T{};
+        if (empty()) throw std::underflow_error("peek on empty ArrayStack");
+        return arr[topIndex];
     }
 
     void clear() { topIndex = -1; }
