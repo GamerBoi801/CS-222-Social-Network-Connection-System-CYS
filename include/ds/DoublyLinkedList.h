@@ -20,67 +20,103 @@ private:
     Node* tail;
     int   count;
 
+    // Unlinks `n` from its neighbours (both directions) and deletes it.
+    // Complexity: O(1)
+    void unlink(Node* n) {
+        if (n->prev) n->prev->next = n->next; else head = n->next;
+        if (n->next) n->next->prev = n->prev; else tail = n->prev;
+        delete n;
+        count--;
+    }
+
 public:
     DoublyLinkedList() : head(nullptr), tail(nullptr), count(0) {}
     ~DoublyLinkedList() { clear(); }
     DoublyLinkedList(const DoublyLinkedList&) = delete;
     DoublyLinkedList& operator=(const DoublyLinkedList&) = delete;
 
-    // TODO(P2): Insert before head (link prev/next both ways).
+    // Insert before head (link prev/next both ways).
     // Complexity: O(1)
     void pushFront(const T& value) {
+        Node* n = new Node(value);
+        n->next = head;
+        if (head) head->prev = n; else tail = n;
+        head = n;
+        count++;
     }
 
-    // TODO(P2): Insert after tail.
+    // Insert after tail.
     // Complexity: O(1)
     void pushBack(const T& value) {
+        Node* n = new Node(value);
+        n->prev = tail;
+        if (tail) tail->next = n; else head = n;
+        tail = n;
+        count++;
     }
 
-    // TODO(P2): Remove head. Return false if empty.
+    // Remove head. Returns false if empty.
     // Complexity: O(1)
     bool popFront() {
-        return false;
+        if (!head) return false;
+        unlink(head);
+        return true;
     }
 
-    // TODO(P2): Remove tail. Return false if empty.
+    // Remove tail. Returns false if empty.
     // Complexity: O(1) (this is why we keep prev pointers)
     bool popBack() {
-        return false;
+        if (!tail) return false;
+        unlink(tail);
+        return true;
     }
 
-    // TODO(P2): Remove the first node with data == value, relinking its neighbours.
+    // Remove the first node with data == value, relinking its neighbours.
     // Complexity: O(n)
     bool remove(const T& value) {
+        for (Node* cur = head; cur; cur = cur->next) {
+            if (cur->data == value) { unlink(cur); return true; }
+        }
         return false;
     }
 
-    // TODO(P2): Return true if value exists.
     // Complexity: O(n)
     bool contains(const T& value) const {
+        for (Node* cur = head; cur; cur = cur->next)
+            if (cur->data == value) return true;
         return false;
     }
 
-    // TODO(P2): Return head's data (T{} if empty).
-    T front() const { return T{}; }
+    // Head's data (T{} if empty).  Complexity: O(1)
+    T front() const { return head ? head->data : T{}; }
 
-    // TODO(P2): Return tail's data (T{} if empty).
-    T back() const { return T{}; }
+    // Tail's data (T{} if empty).  Complexity: O(1)
+    T back() const { return tail ? tail->data : T{}; }
 
-    // TODO(P2): Visit head -> tail, calling fn(data).
+    // Visit head -> tail, calling fn(data).
     // Complexity: O(n)
     template <typename Fn>
     void forEach(Fn fn) const {
+        for (Node* cur = head; cur; cur = cur->next) fn(cur->data);
     }
 
-    // TODO(P2): Visit tail -> head, calling fn(data).  (e.g. "oldest posts first")
+    // Visit tail -> head, calling fn(data).  (e.g. "oldest posts first")
     // Complexity: O(n)
     template <typename Fn>
     void forEachReverse(Fn fn) const {
+        for (Node* cur = tail; cur; cur = cur->prev) fn(cur->data);
     }
 
-    // TODO(P2): Delete all nodes.
+    // Delete all nodes.
     // Complexity: O(n)
     void clear() {
+        while (head) {
+            Node* next = head->next;
+            delete head;
+            head = next;
+        }
+        tail  = nullptr;
+        count = 0;
     }
 
     Node* getHead() const { return head; }
