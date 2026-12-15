@@ -37,7 +37,7 @@ dot -Tpng network.dot -o docs/network.png
 | Member | Reg # | Module |
 | --- | --- | --- |
 | Shahmeer | | P1: Graph & algorithms |
-| Umar | | P2: Core data structures & storage |
+| Umar | 2025643 | P2: Core data structures & storage |
 | Roshan | | P3: Users, auth & admin |
 | Zeeshan | | P4: Posts, feed & UI |
 

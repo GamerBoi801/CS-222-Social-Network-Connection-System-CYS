@@ -7,18 +7,24 @@
 // =====================================================================
 #include <string>
 
-// TODO(P2): FNV-1a 64-bit hash.
-//   hash = 14695981039346656037ULL;
-//   for each byte c: hash ^= (unsigned char)c; hash *= 1099511628211ULL;
+// FNV-1a 64-bit hash: XOR each byte in, then multiply by the FNV prime.
+// The multiply spreads every input bit across the whole 64-bit value, so
+// similar strings ("user1", "user2") land in very different buckets.
 // Complexity: O(L), where L = string length
 inline unsigned long long hashKey(const std::string& key) {
-    return 0;
+    unsigned long long hash = 14695981039346656037ULL;
+    for (char c : key) {
+        hash ^= (unsigned char)c;
+        hash *= 1099511628211ULL;
+    }
+    return hash;
 }
 
-// TODO(P2): Integer hash. Even `return (unsigned long long)key;` works,
-//           but a mixing step (e.g. key * 2654435761ULL) spreads keys better.
+// Integer hash: Knuth's multiplicative method. Consecutive ids (0, 1, 2, ...)
+// get scattered instead of all falling into neighbouring buckets.
+// Complexity: O(1)
 inline unsigned long long hashKey(int key) {
-    return 0;
+    return (unsigned long long)(unsigned int)key * 2654435761ULL;
 }
 
 template <typename K, typename V>
@@ -36,62 +42,121 @@ private:
     int     bucketCount;
     int     count;
 
-    // TODO(P2): return (int)(hashKey(key) % bucketCount).
     // Complexity: O(1) (O(L) for strings)
     int indexFor(const K& key) const {
-        return 0;
+        return (int)(hashKey(key) % (unsigned long long)bucketCount);
     }
 
-    // TODO(P2): Allocate newBucketCount buckets, re-insert EVERY entry using the
-    //           new bucket count, free the old bucket array (move the entries, don't copy them).
+    // Allocate a bigger bucket array and MOVE every existing entry into it
+    // (relinking nodes, no copies). Indices change because they depend on bucketCount.
     // Complexity: O(n)
     void rehash(int newBucketCount) {
+        Entry** old      = buckets;
+        int     oldCount = bucketCount;
+
+        buckets     = new Entry*[newBucketCount];
+        bucketCount = newBucketCount;
+        for (int i = 0; i < bucketCount; i++) buckets[i] = nullptr;
+
+        for (int i = 0; i < oldCount; i++) {
+            Entry* e = old[i];
+            while (e != nullptr) {
+                Entry* next = e->next;
+                int idx = indexFor(e->key);
+                e->next = buckets[idx];
+                buckets[idx] = e;
+                e = next;
+            }
+        }
+        delete[] old;
     }
 
 public:
-    // TODO(P2): Allocate `initialBuckets` buckets, all nullptr.
+    // Allocate `initialBuckets` empty chains.
     explicit HashMap(int initialBuckets = 16) : buckets(nullptr), bucketCount(initialBuckets), count(0) {
+        if (bucketCount < 1) bucketCount = 16;
+        buckets = new Entry*[bucketCount];
+        for (int i = 0; i < bucketCount; i++) buckets[i] = nullptr;
     }
 
-    // TODO(P2): Free every entry in every chain, then the bucket array.
+    // Free every entry in every chain, then the bucket array.
     ~HashMap() {
+        clear();
+        delete[] buckets;
     }
 
     HashMap(const HashMap&) = delete;
     HashMap& operator=(const HashMap&) = delete;
 
-    // TODO(P2): If the key exists, update its value. Otherwise push a new Entry at the
-    //           chain head. If count / bucketCount > 0.75 afterwards, rehash(bucketCount * 2).
+    // Update if present; otherwise push a new Entry at the chain head.
+    // Load factor > 0.75 -> double the buckets so chains stay short.
     // Complexity: O(1) average, O(n) worst
     void put(const K& key, const V& value) {
+        int idx = indexFor(key);
+        for (Entry* e = buckets[idx]; e != nullptr; e = e->next) {
+            if (e->key == key) { e->value = value; return; }
+        }
+        Entry* fresh = new Entry(key, value);
+        fresh->next  = buckets[idx];
+        buckets[idx] = fresh;
+        count++;
+        if (count * 4 > bucketCount * 3) rehash(bucketCount * 2);   // count / buckets > 0.75 without floats
     }
 
-    // TODO(P2): Find key. If found, copy its value into `out` and return true.
+    // If found, copy the value into `out` and return true.
     // Complexity: O(1) average
     bool get(const K& key, V& out) const {
+        for (Entry* e = buckets[indexFor(key)]; e != nullptr; e = e->next) {
+            if (e->key == key) { out = e->value; return true; }
+        }
         return false;
     }
 
-    // TODO(P2): Return true if key exists.
     // Complexity: O(1) average
     bool contains(const K& key) const {
+        for (Entry* e = buckets[indexFor(key)]; e != nullptr; e = e->next)
+            if (e->key == key) return true;
         return false;
     }
 
-    // TODO(P2): Unlink and delete the entry with this key. Return true if removed.
+    // Unlink and delete the entry with this key. Returns true if removed.
     // Complexity: O(1) average
     bool remove(const K& key) {
+        int idx = indexFor(key);
+        Entry* prev = nullptr;
+        for (Entry* e = buckets[idx]; e != nullptr; prev = e, e = e->next) {
+            if (e->key == key) {
+                if (prev == nullptr) buckets[idx] = e->next;
+                else                 prev->next   = e->next;
+                delete e;
+                count--;
+                return true;
+            }
+        }
         return false;
     }
 
-    // TODO(P2): Call fn(key, value) for every entry (order doesn't matter).
+    // Call fn(key, value) for every entry (order doesn't matter).
     // Complexity: O(n + buckets)
     template <typename Fn>
     void forEach(Fn fn) const {
+        for (int i = 0; i < bucketCount; i++)
+            for (Entry* e = buckets[i]; e != nullptr; e = e->next) fn(e->key, e->value);
     }
 
-    // TODO(P2): Delete all entries but keep the bucket array.
+    // Delete all entries but keep the bucket array.
+    // Complexity: O(n + buckets)
     void clear() {
+        for (int i = 0; i < bucketCount; i++) {
+            Entry* e = buckets[i];
+            while (e != nullptr) {
+                Entry* next = e->next;
+                delete e;
+                e = next;
+            }
+            buckets[i] = nullptr;
+        }
+        count = 0;
     }
 
     int  size()  const { return count; }

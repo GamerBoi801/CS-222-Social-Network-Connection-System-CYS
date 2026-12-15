@@ -23,26 +23,43 @@ public:
     LinkedStack(const LinkedStack&) = delete;
     LinkedStack& operator=(const LinkedStack&) = delete;
 
-    // TODO(P2): New node becomes top; it points to the old top.
+    // New node becomes top; it points to the old top.
     // Complexity: O(1)
     void push(const T& value) {
+        Node* n = new Node(value);
+        n->next = top;
+        top = n;
+        count++;
     }
 
-    // TODO(P2): Remove top node, return its data. Throw std::underflow_error if empty.
+    // Remove the top node and return its data. Throws std::underflow_error if empty.
     // Complexity: O(1)
     T pop() {
-        return T{};
+        if (top == nullptr) throw std::underflow_error("pop on empty LinkedStack");
+        Node* old = top;
+        T value = old->data;
+        top = old->next;
+        delete old;
+        count--;
+        return value;
     }
 
-    // TODO(P2): Return top's data without removing it. Throw if empty.
+    // Return top's data without removing it. Throws if empty.
     // Complexity: O(1)
     T peek() const {
-        return T{};
+        if (top == nullptr) throw std::underflow_error("peek on empty LinkedStack");
+        return top->data;
     }
 
-    // TODO(P2): Pop everything (delete all nodes).
+    // Delete all nodes.
     // Complexity: O(n)
     void clear() {
+        while (top != nullptr) {
+            Node* next = top->next;
+            delete top;
+            top = next;
+        }
+        count = 0;
     }
 
     int  size()  const { return count; }
