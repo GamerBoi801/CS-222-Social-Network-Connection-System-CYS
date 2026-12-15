@@ -15,11 +15,19 @@ private:
     int count;
     int cap;
 
-    // TODO(P2): Allocate double capacity (start at 4). Copy elements IN QUEUE ORDER
-    //           (front ... rear, wrapping with % cap) to positions 0..count-1,
-    //           then reset frontIdx = 0, rearIdx = count.
+    // Allocate double capacity (start at 4). Elements are copied IN QUEUE ORDER
+    // (front ... rear, wrapping with % cap) to positions 0..count-1, so the
+    // wrap-around disappears in the new buffer.
     // Complexity: O(n)
     void grow() {
+        int newCap = (cap == 0) ? 4 : cap * 2;
+        T* bigger = new T[newCap];
+        for (int i = 0; i < count; i++) bigger[i] = arr[(frontIdx + i) % cap];
+        delete[] arr;
+        arr      = bigger;
+        cap      = newCap;
+        frontIdx = 0;
+        rearIdx  = count;
     }
 
 public:
@@ -28,27 +36,39 @@ public:
     ArrayQueue(const ArrayQueue&) = delete;
     ArrayQueue& operator=(const ArrayQueue&) = delete;
 
-    // TODO(P2): Grow if full; arr[rearIdx] = value; rearIdx = (rearIdx + 1) % cap.
+    // Grow if full; write at rearIdx; advance rearIdx circularly.
+    // The % cap is what makes the array "circular": after the last slot we
+    // reuse slot 0 (freed by earlier dequeues) instead of shifting elements.
     // Complexity: O(1) amortised
     void enqueue(const T& value) {
+        if (count == cap) grow();
+        arr[rearIdx] = value;
+        rearIdx = (rearIdx + 1) % cap;
+        count++;
     }
 
-    // TODO(P2): Return arr[frontIdx]; frontIdx = (frontIdx + 1) % cap. Throw if empty.
+    // Return arr[frontIdx]; frontIdx = (frontIdx + 1) % cap. Throws if empty.
     // Complexity: O(1)
     T dequeue() {
-        return T{};
+        if (count == 0) throw std::underflow_error("dequeue on empty ArrayQueue");
+        T value = arr[frontIdx];
+        frontIdx = (frontIdx + 1) % cap;
+        count--;
+        return value;
     }
 
-    // TODO(P2): Return the front element without removing it. Throw if empty.
+    // Return the front element without removing it. Throws if empty.
     // Complexity: O(1)
     T front() const {
-        return T{};
+        if (count == 0) throw std::underflow_error("front on empty ArrayQueue");
+        return arr[frontIdx];
     }
 
-    // TODO(P2): Visit elements front -> rear without removing them (to display the inbox).
+    // Visit elements front -> rear without removing them (to display the inbox).
     // Complexity: O(n)
     template <typename Fn>
     void forEach(Fn fn) const {
+        for (int i = 0; i < count; i++) fn(arr[(frontIdx + i) % cap]);
     }
 
     void clear() { frontIdx = rearIdx = count = 0; }
