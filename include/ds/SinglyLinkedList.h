@@ -28,44 +28,85 @@ public:
     SinglyLinkedList(const SinglyLinkedList&) = delete;
     SinglyLinkedList& operator=(const SinglyLinkedList&) = delete;
 
-    // TODO(P2): Insert a new node before head. Update tail if the list was empty.
+    // New node becomes the head. If the list was empty it is also the tail.
     // Complexity: O(1)
     void pushFront(const T& value) {
+        Node* n = new Node(value);
+        n->next = head;
+        head = n;
+        if (tail == nullptr) tail = n;
+        count++;
     }
 
-    // TODO(P2): Insert a new node after tail. Update head if the list was empty.
+    // New node goes after the tail. If the list was empty it is also the head.
     // Complexity: O(1) thanks to the tail pointer
     void pushBack(const T& value) {
+        Node* n = new Node(value);
+        if (tail == nullptr) {
+            head = tail = n;
+        } else {
+            tail->next = n;
+            tail = n;
+        }
+        count++;
     }
 
-    // TODO(P2): Remove the head node. Return false if the list is empty.
+    // Remove the head node. Returns false if the list is empty.
     // Complexity: O(1)
     bool popFront() {
-        return false;
+        if (head == nullptr) return false;
+        Node* old = head;
+        head = head->next;
+        if (head == nullptr) tail = nullptr;   // list became empty
+        delete old;
+        count--;
+        return true;
     }
 
-    // TODO(P2): Remove the FIRST node whose data == value. Fix head/tail. Return true if removed.
+    // Remove the FIRST node whose data == value. We walk with a `prev` pointer because
+    // in a singly linked list we can only unlink a node from its predecessor.
     // Complexity: O(n)
     bool remove(const T& value) {
-        return false;
+        Node* prev = nullptr;
+        Node* cur  = head;
+        while (cur != nullptr && !(cur->data == value)) {
+            prev = cur;
+            cur  = cur->next;
+        }
+        if (cur == nullptr) return false;              // not found
+        if (prev == nullptr) head = cur->next;         // removing the head
+        else                 prev->next = cur->next;
+        if (cur == tail) tail = prev;                  // removing the tail
+        delete cur;
+        count--;
+        return true;
     }
 
-    // TODO(P2): Return true if any node's data == value.
     // Complexity: O(n)
     bool contains(const T& value) const {
+        for (Node* cur = head; cur != nullptr; cur = cur->next)
+            if (cur->data == value) return true;
         return false;
     }
 
-    // TODO(P2): Call fn(data) for every node from head to tail.
+    // Call fn(data) for every node from head to tail.
     // Usage: list.forEach([&](const int& x) { ... });
     // Complexity: O(n)
     template <typename Fn>
     void forEach(Fn fn) const {
+        for (Node* cur = head; cur != nullptr; cur = cur->next) fn(cur->data);
     }
 
-    // TODO(P2): Delete every node and reset head, tail and count.
+    // Delete every node and reset head, tail and count.
     // Complexity: O(n)
     void clear() {
+        while (head != nullptr) {
+            Node* next = head->next;   // save next BEFORE deleting
+            delete head;
+            head = next;
+        }
+        tail  = nullptr;
+        count = 0;
     }
 
     Node* getHead() const { return head; }
