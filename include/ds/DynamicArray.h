@@ -14,64 +14,113 @@ private:
     int count;   // number of elements currently stored
     int cap;     // number of allocated slots
 
-    // TODO(P2): Allocate a new T[newCap], copy the first `count` elements,
-    //           delete[] the old buffer, then update `data` and `cap`.
+    // Allocates a bigger buffer, copies the live elements over and frees the old one.
+    // Doubling (instead of +1) is what makes pushBack O(1) amortised: n pushes cost
+    // at most n + n/2 + n/4 + ... < 2n copies in total.
     // Complexity: O(n)
     void grow(int newCap) {
+        if (newCap < 4) newCap = 4;
+        T* bigger = new T[newCap];
+        for (int i = 0; i < count; i++) bigger[i] = std::move(data[i]);
+        delete[] data;
+        data = bigger;
+        cap  = newCap;
+    }
+
+    void checkIndex(int index) const {
+        if (index < 0 || index >= count) throw std::out_of_range("DynamicArray index out of range");
     }
 
 public:
     DynamicArray() : data(nullptr), count(0), cap(0) {}
     ~DynamicArray() { delete[] data; }
 
-    // TODO(P2): Deep copy (Rule of Three): allocate your own buffer and copy elements.
+    // Deep copy (Rule of Three): this object gets its OWN buffer, so destroying
+    // one copy never frees memory the other is still using.
+    // Complexity: O(n)
     DynamicArray(const DynamicArray& other) : data(nullptr), count(0), cap(0) {
+        if (other.count > 0) {
+            data = new T[other.cap];
+            cap  = other.cap;
+            for (int i = 0; i < other.count; i++) data[i] = other.data[i];
+            count = other.count;
+        }
     }
 
-    // TODO(P2): Deep-copy assignment. Guard against self-assignment (this == &other).
+    // Deep-copy assignment. Self-assignment (a = a) would otherwise delete our own
+    // buffer before copying from it.
+    // Complexity: O(n)
     DynamicArray& operator=(const DynamicArray& other) {
+        if (this == &other) return *this;
+        T* fresh = nullptr;
+        if (other.cap > 0) {
+            fresh = new T[other.cap];
+            for (int i = 0; i < other.count; i++) fresh[i] = other.data[i];
+        }
+        delete[] data;
+        data  = fresh;
+        cap   = other.cap;
+        count = other.count;
         return *this;
     }
 
-    // TODO(P2): Append at the end. If full, grow to double capacity (start at 4).
+    // Append at the end; double the capacity when full (start at 4).
     // Complexity: O(1) amortised, O(n) worst case (when it grows)
     void pushBack(const T& value) {
+        if (count == cap) grow(cap == 0 ? 4 : cap * 2);
+        data[count++] = value;
     }
 
-    // TODO(P2): Remove the last element. Throw std::out_of_range if empty.
+    // Remove the last element. Throws std::out_of_range if empty.
     // Complexity: O(1)
     void popBack() {
+        if (count == 0) throw std::out_of_range("popBack on empty DynamicArray");
+        count--;
     }
 
-    // TODO(P2): Insert at `index`, shifting later elements one step right.
+    // Insert at `index` (0..size), shifting later elements one step right.
     // Complexity: O(n)
     void insertAt(int index, const T& value) {
+        if (index < 0 || index > count) throw std::out_of_range("insertAt index out of range");
+        if (count == cap) grow(cap == 0 ? 4 : cap * 2);
+        for (int i = count; i > index; i--) data[i] = std::move(data[i - 1]);   // shift right, from the end
+        data[index] = value;
+        count++;
     }
 
-    // TODO(P2): Remove the element at `index`, shifting later elements left.
+    // Remove the element at `index`, shifting later elements left to close the gap.
     // Complexity: O(n)
     void removeAt(int index) {
+        checkIndex(index);
+        for (int i = index; i < count - 1; i++) data[i] = std::move(data[i + 1]);
+        count--;
     }
 
-    // TODO(P2): Add a bounds check: throw std::out_of_range if index < 0 || index >= count.
+    // Bounds-checked element access.
     // Complexity: O(1)
-    T& operator[](int index) { return data[index]; }
-    const T& operator[](int index) const { return data[index]; }
+    T& operator[](int index) { checkIndex(index); return data[index]; }
+    const T& operator[](int index) const { checkIndex(index); return data[index]; }
 
-    // TODO(P2): Linear search. Return the index of the first match, or -1.
+    // Linear search. Returns the index of the first match, or -1.
     // Complexity: O(n)
     int indexOf(const T& value) const {
+        for (int i = 0; i < count; i++)
+            if (data[i] == value) return i;
         return -1;
     }
 
-    // TODO(P2): Swap the elements at i and j (used by sorting algorithms and the heap).
+    // Swap the elements at i and j (used by sorting algorithms and the heap).
     // Complexity: O(1)
     void swapAt(int i, int j) {
+        checkIndex(i);
+        checkIndex(j);
+        if (i != j) std::swap(data[i], data[j]);
     }
 
-    // TODO(P2): Set count to 0. (Keeping the buffer is fine.)
+    // Logically empty the array; the buffer is kept for reuse.
     // Complexity: O(1)
     void clear() {
+        count = 0;
     }
 
     int  size()  const { return count; }
