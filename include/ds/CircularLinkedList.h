@@ -26,35 +26,82 @@ public:
     CircularLinkedList(const CircularLinkedList&) = delete;
     CircularLinkedList& operator=(const CircularLinkedList&) = delete;
 
-    // TODO(P2): Insert after tail and make the new node the tail.
-    //           Empty list: the node points to itself. If cursor is null, set it.
+    // Insert after tail and make the new node the tail.
+    // Empty list: the single node points to itself.
     // Complexity: O(1)
     void insert(const T& value) {
+        Node* n = new Node(value);
+        if (tail == nullptr) {
+            n->next = n;
+        } else {
+            n->next    = tail->next;   // new node points at the head
+            tail->next = n;
+        }
+        tail = n;
+        if (cursor == nullptr) cursor = n;
+        count++;
     }
 
-    // TODO(P2): Remove the first node with data == value. Handle: single node,
-    //           removing tail, and the cursor pointing at the removed node.
+    // Remove the first node with data == value. Handles: single node,
+    // removing the tail, and the cursor pointing at the removed node.
     // Complexity: O(n)
     bool remove(const T& value) {
+        if (tail == nullptr) return false;
+        Node* prev = tail;
+        Node* cur  = tail->next;       // start at head
+        for (int i = 0; i < count; i++) {
+            if (cur->data == value) {
+                if (count == 1) {
+                    tail = cursor = nullptr;
+                } else {
+                    prev->next = cur->next;
+                    if (cur == tail)   tail   = prev;
+                    if (cur == cursor) cursor = cur->next;   // carousel moves on to the next user
+                }
+                delete cur;
+                count--;
+                return true;
+            }
+            prev = cur;
+            cur  = cur->next;
+        }
         return false;
     }
 
-    // TODO(P2): Return true if value is in the ring (stop after one full loop!).
+    // There is no nullptr at the end of a ring, so we count steps instead
+    // of looping "until null" (which would never stop).
     // Complexity: O(n)
     bool contains(const T& value) const {
+        if (tail == nullptr) return false;
+        Node* cur = tail->next;
+        for (int i = 0; i < count; i++, cur = cur->next)
+            if (cur->data == value) return true;
         return false;
     }
 
-    // TODO(P2): Return the cursor's data, then move the cursor one step forward.
-    //           Return T{} if empty.
+    // Return the cursor's data, then move the cursor one step forward. T{} if empty.
     // Complexity: O(1)
     T next() {
-        return T{};
+        if (cursor == nullptr) return T{};
+        T value = cursor->data;
+        cursor  = cursor->next;
+        return value;
     }
 
-    // TODO(P2): Delete all nodes. Careful: the list is a ring. Break it first.
+    // Delete all nodes. Break the ring first, then it's an ordinary list ending in nullptr.
     // Complexity: O(n)
     void clear() {
+        if (tail != nullptr) {
+            Node* cur  = tail->next;
+            tail->next = nullptr;      // break the ring
+            while (cur != nullptr) {
+                Node* next = cur->next;
+                delete cur;
+                cur = next;
+            }
+        }
+        tail = cursor = nullptr;
+        count = 0;
     }
 
     int  size()  const { return count; }
