@@ -9,19 +9,34 @@ namespace AuditLog {
 
 static std::string logPath = "data/audit.log";
 
-// TODO(P4): Store the path.
 void init(const std::string& path) {
+    logPath = path;
 }
 
-// TODO(P4): Open logPath with std::ios::app and write:
-//           "<Utils::formatTime(now)> | user=<id> | <ACTION> | <details>\n"
-//           Never open it in truncate mode: append-only is the point of an audit log.
+// Opened in append mode every time: an audit log must never be truncated.
+// Complexity: O(1)
 void log(int userId, const std::string& action, const std::string& details) {
+    std::ofstream out(logPath, std::ios::app);
+    if (!out) return;
+    std::string clean = details;
+    for (char& c : clean) if (c == '\n' || c == '\r') c = ' ';   // one entry = one line
+    out << Utils::formatTime(Utils::nowEpoch()) << " | user=" << userId << " | " << action << " | " << clean << "\n";
 }
 
-// TODO(P4): Read the file line by line into a LinkedQueue<std::string>. Whenever the size
-//           exceeds n, dequeue the oldest line. Then print what's left (the last n lines in O(n) memory).
+// Sliding window: the queue never holds more than n lines, so memory is O(n)
+// no matter how big the log file is.
+// Complexity: O(lines in file) time, O(n) memory
 void printTail(int n) {
+    std::ifstream in(logPath);
+    if (!in) { std::cout << "  (audit log is empty)\n"; return; }
+    LinkedQueue<std::string> window;
+    std::string line;
+    while (std::getline(in, line)) {
+        window.enqueue(line);
+        if (window.size() > n) window.dequeue();
+    }
+    if (window.empty()) std::cout << "  (audit log is empty)\n";
+    window.forEach([](const std::string& l) { std::cout << "  " << l << "\n"; });
 }
 
 } // namespace AuditLog

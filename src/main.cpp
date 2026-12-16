@@ -1,5 +1,6 @@
 // GIKI Connect  -  entry point  -  Owner: P4 (wiring only, keep this file small)
 #include <iostream>
+#include <stdexcept>
 #include "services/AppState.h"
 #include "services/Storage.h"
 #include "services/AuditLog.h"
@@ -19,10 +20,15 @@ int main() {
         Storage::seedDemoData(app);
     }
 
-    Menu::runMainMenu(app);
+    // Console throws if stdin closes (Ctrl+D / end of a piped script); we still save.
+    try {
+        Menu::runMainMenu(app);
+    } catch (const std::exception& e) {
+        Console::printInfo(std::string("Input ended (") + e.what() + ") - saving and exiting.");
+    }
 
     if (!Storage::saveAll(app)) {
-        Console::printError("Could not save data (Storage not implemented yet?)");
+        Console::printError("Could not save data to " + app.dataDir + "/");
     }
     std::cout << "Goodbye!\n";
     return 0;

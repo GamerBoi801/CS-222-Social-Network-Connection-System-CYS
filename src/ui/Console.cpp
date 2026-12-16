@@ -2,64 +2,111 @@
 #include "ui/Console.h"
 #include <iostream>
 #include <limits>
+#include <stdexcept>
+#include <string>
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <termios.h>
+#include <unistd.h>
 #endif
 
 namespace Console {
 
-// TODO(P4): On Windows, enable ENABLE_VIRTUAL_TERMINAL_PROCESSING on the stdout handle
-//           (GetStdHandle / GetConsoleMode / SetConsoleMode) so the colours work. No-op elsewhere.
+static std::string trimmed(const std::string& s) {
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return "";
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+// If stdin is closed (Ctrl+D / end of a piped script) we must not loop forever.
+static void exitIfEof() {
+    if (std::cin.eof()) {
+        std::cout << "\n";
+        throw std::runtime_error("input closed");
+    }
+}
+
 void enableAnsiOnWindows() {
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    if (h != INVALID_HANDLE_VALUE && GetConsoleMode(h, &mode))
+        SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    SetConsoleOutputCP(CP_UTF8);   // so ♥ ┌ │ └ print correctly
+#endif
 }
 
-// TODO(P4): std::cout << "\033[2J\033[H";
 void clearScreen() {
+    std::cout << "\033[2J\033[H";
 }
 
-// TODO(P4): Boxed, coloured title, e.g.
-//   ==============================
-//         GIKI CONNECT  -  Feed
-//   ==============================
 void printHeader(const std::string& title) {
+    std::string line(40, '=');
+    std::cout << "\n" << CYAN << line << "\n" << BOLD << "  GIKI CONNECT  -  " << title << RESET
+              << "\n" << CYAN << line << RESET << "\n";
 }
 
-// TODO(P4): GREEN "✔ msg" + RESET
-void printSuccess(const std::string& msg) {
-}
+void printSuccess(const std::string& msg) { std::cout << GREEN  << "✔ " << msg << RESET << "\n"; }
+void printError(const std::string& msg)   { std::cout << RED    << "✘ " << msg << RESET << "\n"; }
+void printInfo(const std::string& msg)    { std::cout << CYAN   << "• " << msg << RESET << "\n"; }
 
-// TODO(P4): RED "✘ msg" + RESET
-void printError(const std::string& msg) {
-}
-
-// TODO(P4): CYAN "• msg" + RESET
-void printInfo(const std::string& msg) {
-}
-
-// TODO(P4): Loop until the user types an int in [minVal, maxVal]. On bad input:
-//           std::cin.clear(); std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-//           Return a valid int. (Currently returns minVal so the program doesn't hang.)
+// Reads a whole line and parses it, so stray text like "3abc" or "" is rejected
+// and never leaves junk in the input buffer for the next prompt.
 int readInt(const std::string& prompt, int minVal, int maxVal) {
-    return minVal;
+    while (true) {
+        std::cout << prompt;
+        std::string line;
+        if (!std::getline(std::cin, line)) { exitIfEof(); std::cin.clear(); continue; }
+        line = trimmed(line);
+        try {
+            size_t used = 0;
+            int v = std::stoi(line, &used);
+            if (used == line.size() && v >= minVal && v <= maxVal) return v;
+        } catch (...) { }
+        printError("Please enter a number between " + std::to_string(minVal) + " and " + std::to_string(maxVal) + ".");
+    }
 }
 
-// TODO(P4): Print prompt, std::getline, trim. (Careful mixing >> and getline: ignore the leftover '\n'.)
+// Every read in the app goes through getline, so there's never a leftover '\n' from >>.
 std::string readLine(const std::string& prompt) {
-    return "";
+    std::cout << prompt;
+    std::string line;
+    if (!std::getline(std::cin, line)) exitIfEof();
+    return trimmed(line);
 }
 
-// TODO(P4): Same as readLine (optional: hide input with termios on Linux / _getch on Windows).
+// Hides typing on a real terminal (termios / _getch); falls back to readLine otherwise.
 std::string readPassword(const std::string& prompt) {
-    return "";
+#ifdef _WIN32
+    return readLine(prompt);
+#else
+    if (!isatty(STDIN_FILENO)) return readLine(prompt);
+    std::cout << prompt << std::flush;
+    termios oldt;
+    tcgetattr(STDIN_FILENO, &oldt);
+    termios newt = oldt;
+    newt.c_lflag &= ~ECHO;
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+    std::string line;
+    bool ok = (bool)std::getline(std::cin, line);
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    std::cout << "\n";
+    if (!ok) exitIfEof();
+    return trimmed(line);
+#endif
 }
 
-// TODO(P4): Ask "(y/n)", return true for y/Y.
 bool confirm(const std::string& prompt) {
-    return false;
+    std::string a = readLine(prompt + " (y/n): ");
+    return !a.empty() && (a[0] == 'y' || a[0] == 'Y');
 }
 
-// TODO(P4): "Press Enter to continue..." and wait.
 void pause() {
+    std::cout << YELLOW << "Press Enter to continue..." << RESET;
+    std::string dummy;
+    if (!std::getline(std::cin, dummy)) exitIfEof();
 }
 
 } // namespace Console

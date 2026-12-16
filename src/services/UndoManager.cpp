@@ -7,25 +7,64 @@
 
 namespace Undo {
 
-// TODO(P4): user->undoStack.push(Action{type, targetId, Utils::nowEpoch()}).
+// Complexity: O(1)
 void record(AppState& app, int userId, ActionType type, int targetId) {
+    User* u = app.getUser(userId);
+    if (u == nullptr) return;
+    Action a;
+    a.type      = type;
+    a.targetId  = targetId;
+    a.timestamp = Utils::nowEpoch();
+    u->undoStack.push(a);
 }
 
-// TODO(P4): Pop the last action and reverse it:
-//   SendRequest   -> Friends::cancelRequest(app, userId, target)
-//   AcceptRequest -> app.graph.removeEdge(userId, target)
-//   Unfriend      -> app.graph.addEdge(userId, target)
-//   CreatePost    -> mark the post deleted + remove it from postIds
-//   LikePost      -> Posts::unlikePost(app, userId, target)
-// IMPORTANT: call graph/post functions directly here, NOT the service functions that
-// call Undo::record again, or "undo" pushes a new action onto the stack.
+// Pops the newest action (LIFO) and reverses it. Graph/post functions are called
+// DIRECTLY, never the service functions that would call Undo::record again.
+// Complexity: O(deg) or O(likes), depending on the action
 bool undoLast(AppState& app, int userId) {
-    return false;
+    User* u = app.getUser(userId);
+    if (u == nullptr || u->undoStack.empty()) return false;
+    Action a = u->undoStack.pop();
+    bool ok = false;
+    std::string what;
+    switch (a.type) {
+        case ActionType::SendRequest:
+            ok = Friends::cancelRequest(app, userId, a.targetId);   // cancelRequest doesn't record undo
+            what = "SendRequest";
+            break;
+        case ActionType::AcceptRequest:
+            ok = app.graph.removeEdge(userId, a.targetId);
+            what = "AcceptRequest";
+            break;
+        case ActionType::Unfriend:
+            ok = app.graph.addEdge(userId, a.targetId);
+            what = "Unfriend";
+            break;
+        case ActionType::CreatePost: {
+            Post* p = app.getPost(a.targetId);
+            if (p != nullptr && p->getAuthorId() == userId) {
+                p->markDeleted();
+                u->postIds.remove(a.targetId);
+                ok = true;
+            }
+            what = "CreatePost";
+            break;
+        }
+        case ActionType::LikePost:
+            ok = Posts::unlikePost(app, userId, a.targetId);        // unlikePost doesn't record undo
+            what = "LikePost";
+            break;
+    }
+    AuditLog::log(userId, "UNDO", what + " target=" + std::to_string(a.targetId) + (ok ? " ok" : " no-op"));
+    return ok;
 }
 
-// TODO(P4): If the stack isn't empty, out = peek(), return true.
+// Complexity: O(1)
 bool peekLast(const AppState& app, int userId, Action& out) {
-    return false;
+    User* u = app.getUser(userId);
+    if (u == nullptr || u->undoStack.empty()) return false;
+    out = u->undoStack.peek();
+    return true;
 }
 
 } // namespace Undo
